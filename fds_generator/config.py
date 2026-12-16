@@ -110,6 +110,22 @@ class ManualConfig:
 
 
 @dataclass
+class BrandingConfig:
+    logo_path: str = ""
+    logo_width_cover_in: float = 2.1
+    logo_width_header_in: float = 0.85
+    reference_docx: str = ""
+    font_family: str = "Segoe UI"
+    primary_color: str = "0F2C59"
+    secondary_color: str = "1E4E79"
+    accent_color: str = "0D9488"
+    srs_accent_color: str = "B91C1C"
+    surface_tint: str = "F4F7FA"
+    border_color: str = "D6DEE6"
+    page_size: str = "A4"
+
+
+@dataclass
 class InputsConfig:
     pid_pdf: str = ""
     manual_pdf: str = ""
@@ -137,6 +153,7 @@ class ProjectConfig:
         ]
     )
     inputs: InputsConfig = field(default_factory=InputsConfig)
+    branding: BrandingConfig = field(default_factory=BrandingConfig)
     tag_patterns: TagPatternsConfig = field(default_factory=TagPatternsConfig)
     parser_coords: ParserCoordsConfig = field(default_factory=ParserCoordsConfig)
     manual_config: ManualConfig = field(default_factory=ManualConfig)
@@ -167,6 +184,22 @@ class ProjectConfig:
             manual_pdf=inp_raw.get("manual_pdf", ""),
             logic_dir=inp_raw.get("logic_dir", ""),
             output_dir=inp_raw.get("output_dir", "Output_FDS"),
+        )
+
+        br_raw = raw.get("branding", {})
+        branding = BrandingConfig(
+            logo_path=br_raw.get("logo_path", ""),
+            logo_width_cover_in=float(br_raw.get("logo_width_cover_in", 2.1)),
+            logo_width_header_in=float(br_raw.get("logo_width_header_in", 0.85)),
+            reference_docx=br_raw.get("reference_docx", ""),
+            font_family=br_raw.get("font_family", "Segoe UI"),
+            primary_color=str(br_raw.get("primary_color", "0F2C59")).lstrip("#"),
+            secondary_color=str(br_raw.get("secondary_color", "1E4E79")).lstrip("#"),
+            accent_color=str(br_raw.get("accent_color", "0D9488")).lstrip("#"),
+            srs_accent_color=str(br_raw.get("srs_accent_color", "B91C1C")).lstrip("#"),
+            surface_tint=str(br_raw.get("surface_tint", "F4F7FA")).lstrip("#"),
+            border_color=str(br_raw.get("border_color", "D6DEE6")).lstrip("#"),
+            page_size=str(br_raw.get("page_size", "A4")).upper(),
         )
 
         tp_raw = raw.get("tag_patterns", {})
@@ -224,6 +257,7 @@ class ProjectConfig:
             srs_fcd_ids=list(raw.get("srs_fcd_ids", [])),
             pid_skip_words=list(raw.get("pid_skip_words", ProjectConfig.pid_skip_words if hasattr(ProjectConfig, "pid_skip_words") else [])),
             inputs=inputs,
+            branding=branding,
             tag_patterns=tag_patterns,
             parser_coords=parser_coords,
             manual_config=manual_config,
@@ -251,6 +285,20 @@ inputs:
   manual_pdf: "inputs/OEM_Manual.pdf"
   logic_dir: "inputs/Logic_Diagrams"
   output_dir: "Output_FDS"
+
+branding:
+  logo_path: ""                  # Optional: path to company logo (.png/.jpg)
+  logo_width_cover_in: 2.1
+  logo_width_header_in: 0.85
+  reference_docx: ""             # Optional: path to company Word template/guidelines (.docx)
+  font_family: "Segoe UI"
+  primary_color: "0F2C59"
+  secondary_color: "1E4E79"
+  accent_color: "0D9488"
+  srs_accent_color: "B91C1C"
+  surface_tint: "F4F7FA"
+  border_color: "D6DEE6"
+  page_size: "A4"                # A4 or LETTER
 
 tag_patterns:
   instrument_regex: "\\\\b\\\\d{2,4}-[A-Z]{1,6}\\\\d?-\\\\d{3,5}[A-Z0-9]*\\\\b"

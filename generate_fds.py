@@ -191,7 +191,7 @@ def main() -> int:
 
     print("[3/5] Ingesting Control Loop Logic Diagrams (FCDs)...")
     only_fcd = args.subsystem.strip() or None
-    fcd_results = ingest_all_fcds(logic_dir, config, only_fcd=only_fcd)
+    fcd_results = ingest_all_fcds(logic_dir, config, only_fcd=only_fcd, cache_dir=cache_dir)
     total_loops = sum(len(v["loops"]) for v in fcd_results.values())
     print(f"      Parsed {len(fcd_results)} FCDs -> {total_loops} consolidated loops.")
 
@@ -225,6 +225,7 @@ def main() -> int:
                 fcd_results=fcd_results,
                 loops_by_fcd=loops_by_fcd,
                 target_fcds=[fcd_id],
+                config_base_dir=cfg_base,
             )
             sub_paths.append(sub_out)
 
@@ -244,6 +245,7 @@ def main() -> int:
             fcd_results=fcd_results,
             loops_by_fcd=loops_by_fcd,
             target_fcds=None,
+            config_base_dir=cfg_base,
         )
 
     _write_loop_index_csv(os.path.join(out_dir, f"{company_slug}_{site_slug}_Loop_Index.csv"), loops_by_fcd)

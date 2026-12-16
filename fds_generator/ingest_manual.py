@@ -209,19 +209,23 @@ def ingest_manual(
 
     cache_file = os.path.join(cache_dir, "manual_cache.json") if cache_dir else None
     if cache_file and os.path.exists(cache_file) and os.path.getmtime(cache_file) >= os.path.getmtime(pdf_path):
-        with open(cache_file, "r", encoding="utf-8") as fh:
-            data = json.load(fh)
-        return ManualData(
-            doc_no=data["doc_no"],
-            title=data["title"],
-            revision=data["revision"],
-            date=data["date"],
-            abbreviations=[tuple(x) for x in data["abbreviations"]],
-            general_overview=data["general_overview"],
-            design_basis=[tuple(x) for x in data["design_basis"]],
-            chapter_narratives={int(k): v for k, v in data["chapter_narratives"].items()},
-            control_loop_narratives=data["control_loop_narratives"],
-        )
+        try:
+            with open(cache_file, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+            if data.get("cache_version") == 2:
+                return ManualData(
+                    doc_no=data["doc_no"],
+                    title=data["title"],
+                    revision=data["revision"],
+                    date=data["date"],
+                    abbreviations=[tuple(x) for x in data["abbreviations"]],
+                    general_overview=data["general_overview"],
+                    design_basis=[tuple(x) for x in data["design_basis"]],
+                    chapter_narratives={int(k): v for k, v in data["chapter_narratives"].items()},
+                    control_loop_narratives=data["control_loop_narratives"],
+                )
+        except Exception:
+            pass
 
     tag_re = re.compile(config.tag_patterns.instrument_regex)
     reader = pypdf.PdfReader(pdf_path)
@@ -269,6 +273,7 @@ def ingest_manual(
         with open(cache_file, "w", encoding="utf-8") as fh:
             json.dump(
                 {
+                    "cache_version": 2,
                     "doc_no": md.doc_no,
                     "title": md.title,
                     "revision": md.revision,

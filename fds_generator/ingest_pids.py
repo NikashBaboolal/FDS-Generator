@@ -110,11 +110,17 @@ def ingest_pids(
     doc_no_re = re.compile(config.tag_patterns.pid_doc_no_regex)
 
     cache_file = os.path.join(cache_dir, "pid_cache.json") if cache_dir else None
+    sheets: List[PIDSheet] | None = None
     if cache_file and os.path.exists(cache_file) and os.path.getmtime(cache_file) >= os.path.getmtime(pdf_path):
-        with open(cache_file, "r", encoding="utf-8") as fh:
-            raw = json.load(fh)
-        sheets = [PIDSheet(**item) for item in raw["sheets"]]
-    else:
+        try:
+            with open(cache_file, "r", encoding="utf-8") as fh:
+                raw = json.load(fh)
+            if raw.get("cache_version") == 2 and "sheets" in raw:
+                sheets = [PIDSheet(**item) for item in raw["sheets"]]
+        except Exception:
+            sheets = None
+
+    if sheets is None:
         reader = pypdf.PdfReader(pdf_path)
         sheets = []
         for idx, page in enumerate(reader.pages):
@@ -141,7 +147,7 @@ def ingest_pids(
         if cache_file:
             os.makedirs(os.path.dirname(cache_file), exist_ok=True)
             with open(cache_file, "w", encoding="utf-8") as fh:
-                json.dump({"sheets": [s.__dict__ for s in sheets]}, fh, indent=2, ensure_ascii=False)
+                json.dump({"cache_version": 2, "sheets": [s.__dict__ for s in sheets]}, fh, indent=2, ensure_ascii=False)
 
     tag_index: Dict[str, List[PIDSheet]] = defaultdict(list)
     all_valve_hints: Dict[str, str] = {}

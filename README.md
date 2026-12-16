@@ -8,7 +8,7 @@ It ingests **Piping & Instrumentation Diagrams (P&IDs)**, **vector Control Loop 
 
 ## Key Capabilities
 
-- **100% Company- & Project-Agnostic**: All client branding, site/plant names, tag regex conventions (ISA-5.1, DIN 19227, KKS, or custom), subsystem mappings, coordinate zones, and design-basis tables live in a single `project_config.yaml`.
+- **100% Company- & Project-Agnostic**: All client branding, company logo (`branding.logo_path`), optional corporate Word template/guidelines (`branding.reference_docx`), color palette, site/plant names, tag regex conventions (ISA-5.1, DIN 19227, KKS, or custom), subsystem mappings, coordinate zones, and design-basis tables live in a single `project_config.yaml`.
 - **Multi-Source Ingestion**:
   - **P&IDs**: Extracts drawing numbers, sheet titles, instrument/equipment tags, and actuator fail-mode annotations (`FC` / `FO` / `FL` / Motorised).
   - **Vector Control Logic Diagrams (FCDs / FUPs)**: Coordinate-aware 2D grid parser extracting Title Blocks, HMI display ranges/alarms, Left Input Rails, Center Function Blocks (`AIND`, `INTERL`, `PID`, `MANL`, `MOT1DIR`, `MOT2DIR`, `VALVE`, `MOTVAL`, `SGC`, `GC`, `AS`, `CALC`, `FUNG`, `AVG2/3/5`), bound pin parameters (`MVHH..LL`, `IL_HH..LL`, `RL_HH..LL`, `CONDIR`, `FC_IN1/2`, `DELAY_*`), and Right Output Rails.

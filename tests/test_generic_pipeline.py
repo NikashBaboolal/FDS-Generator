@@ -114,6 +114,12 @@ def main() -> int:
     )
 
     with tempfile.TemporaryDirectory() as tmpdir:
+        # 1. Create a synthetic company logo PNG and verify logo embedding in cover + header
+        from PIL import Image
+        logo_path = os.path.join(tmpdir, "acme_logo.png")
+        Image.new("RGB", (240, 80), color=(15, 44, 89)).save(logo_path)
+        config.branding.logo_path = logo_path
+
         out_docx = os.path.join(tmpdir, "Acme_Master_FDS.docx")
         render_fds_document(
             output_path=out_docx,
@@ -125,13 +131,43 @@ def main() -> int:
             pid_sheets=pid_sheets,
             fcd_results=fcd_results,
             loops_by_fcd=enriched,
+            config_base_dir=tmpdir,
         )
         verify_master_docx(out_docx, config, expected_loops=len(loops))
         doc = docx.Document(out_docx)
         full_text = "\n".join(p.text for p in doc.paragraphs)
         assert "ACME PROCESS INDUSTRIES" in full_text
         assert "Unit 100" in full_text
-        print(f"SUCCESS: Rendered and verified synthetic company-branded FDS ({len(loops)} archetypes, {len(doc.tables)} tables).")
+        assert len(doc.inline_shapes) >= 1, "Expected cover page company logo inline shape"
+        assert len(doc.sections[0].header.tables) >= 1, "Expected header logo table"
+        body_xml = doc._body._body.xml
+        assert "cantSplit" in body_xml, "Expected cantSplit on table rows"
+        assert "tblHeader" in body_xml, "Expected tblHeader on table header rows"
+
+        # 2. Verify company document guidelines (reference_docx) mode
+        ref_doc = docx.Document()
+        ref_doc.add_paragraph("PLACEHOLDER_TO_STRIP")
+        ref_path = os.path.join(tmpdir, "company_guideline.docx")
+        ref_doc.save(ref_path)
+        config.branding.reference_docx = ref_path
+
+        out_ref_docx = os.path.join(tmpdir, "Acme_Guideline_FDS.docx")
+        render_fds_document(
+            output_path=out_ref_docx,
+            config=config,
+            doc_title="Functional Design Specification",
+            subtitle=f"Master Plant FDS – {config.plant_area}",
+            area_footer_label=config.area_short_label,
+            manual_data=manual_data,
+            pid_sheets=pid_sheets,
+            fcd_results=fcd_results,
+            loops_by_fcd=enriched,
+            config_base_dir=tmpdir,
+        )
+        verify_master_docx(out_ref_docx, config, expected_loops=len(loops))
+        doc_ref = docx.Document(out_ref_docx)
+        assert "PLACEHOLDER_TO_STRIP" not in "\n".join(p.text for p in doc_ref.paragraphs)
+        print(f"SUCCESS: Verified synthetic company-branded FDS + logo + guideline mode ({len(loops)} archetypes, {len(doc.tables)} tables).")
     return 0
 
 

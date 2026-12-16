@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import glob
+import json
 import os
 import re
 from collections import defaultdict
+from dataclasses import asdict
 from typing import Dict, List, Optional, Pattern, Tuple
 
 import pypdf
@@ -157,6 +160,31 @@ def _cluster_rail_tokens(
             )
         )
     return signals
+
+
+def _clean_hmi_ranges(raw_ranges: List[str]) -> List[str]:
+    """Normalize HMI range strings and drop empty/stub placeholders like '..%' or '0.00... t/h'."""
+    cleaned: List[str] = []
+    for r in raw_ranges:
+        s = re.sub(r"\s+", " ", r).strip()
+        if not s:
+            continue
+        # Drop pure unit stubs without numeric bounds (e.g. '..%', '..t/h', '... %')
+        if re.fullmatch(r"\.{2,3}\s*[A-Za-z°%³/0-9\-]*", s) and not re.search(r"\d", s):
+            continue
+        # Drop open-ended stubs like '0.00... t/h' where upper bound is missing
+        if re.fullmatch(r"-?\d+(?:[.,]\d+)?\s*\.{2,3}\s*[A-Za-z°%³/]+", s):
+            continue
+        # Normalize leading-dot partial bounds like '..84bar' -> '0...84 bar'
+        m_partial = re.fullmatch(r"\.{2,3}\s*(-?\d+(?:[.,]\d+)?)\s*([A-Za-z°%³/0-9\-]*)", s)
+        if m_partial:
+            val, unit = m_partial.groups()
+            s = f"0...{val} {unit}".strip()
+        # Normalize '84bar' -> '84 bar' when unit runs into number
+        s = re.sub(r"(\d)(bar|mbar|kPa|MPa|°C|mm|t/h|m3/h|kg/s)\b", r"\1 \2", s)
+        if s not in cleaned:
+            cleaned.append(s)
+    return cleaned
 
 
 def _is_diagram_page(items: List[Tuple[float, float, float, str]]) -> bool:
@@ -342,7 +370,7 @@ def _parse_single_fcd_page(
         description=description,
         is_srs=is_srs,
         rev_date=rev_date,
-        hmi_ranges=hmi_ranges,
+        hmi_ranges=_clean_hmi_ranges(hmi_ranges),
         hmi_alarms=hmi_alarms,
         hmi_vars=hmi_vars,
         function_blocks=function_blocks,
@@ -483,26 +511,110 @@ def ingest_single_fcd(pdf_path: str, config: ProjectConfig) -> Tuple[str, int, i
     return fcd_id, total_pages, len(raw_sheets), consolidated
 
 
-def ingest_all_fcds(logic_dir: str, config: ProjectConfig, only_fcd: Optional[str] = None) -> Dict[str, dict]:
+def _loop_from_dict(d: dict) -> ConsolidatedLoop:
+    raw_sheets = []
+    for sd in d.get("raw_sheets", []):
+        sd_copy = dict(sd)
+        sd_copy["inputs"] = [RailSignal(**x) for x in sd.get("inputs", [])]
+        sd_copy["outputs"] = [RailSignal(**x) for x in sd.get("outputs", [])]
+        sd_copy["fung_curves"] = [ [tuple(pt) for pt in curve] for curve in sd.get("fung_curves", []) ]
+        raw_sheets.append(FCDSheetRaw(**sd_copy))
+    d_copy = dict(d)
+    d_copy["archetype"] = LoopArchetype(d["archetype"])
+    d_copy["raw_sheets"] = raw_sheets
+    return ConsolidatedLoop(**d_copy)
+
+
+def _ingest_fcd_worker(args: Tuple[str, ProjectConfig, Optional[str]]) -> Optional[dict]:
+    fpath, config, cache_dir = args
+    base = os.path.basename(fpath)
+    fcd_id_re = re.compile(config.tag_patterns.fcd_id_regex)
+    m = fcd_id_re.match(base)
+    fcd_id_guess = m.group(1) if m else os.path.splitext(base)[0]
+
+    cache_file = os.path.join(cache_dir, "fcds", f"{fcd_id_guess}.json") if cache_dir else None
+    if cache_file and os.path.exists(cache_file) and os.path.getmtime(cache_file) >= os.path.getmtime(fpath):
+        try:
+            with open(cache_file, "r", encoding="utf-8") as fh:
+                cached = json.load(fh)
+            if cached.get("cache_version") == 2:
+                loops = [_loop_from_dict(lp) for lp in cached["loops"]]
+                return {
+                    "fcd_id": cached["fcd_id"],
+                    "filename": cached["filename"],
+                    "total_pages": cached["total_pages"],
+                    "diagram_pages": cached["diagram_pages"],
+                    "loops": loops,
+                }
+        except Exception:
+            pass
+
+    fcd_id, total_pages, diag_pages, loops = ingest_single_fcd(fpath, config)
+    if diag_pages == 0 and not loops:
+        return None
+
+    if cache_file:
+        os.makedirs(os.path.dirname(cache_file), exist_ok=True)
+        serializable_loops = []
+        for lp in loops:
+            ld = asdict(lp)
+            ld["archetype"] = lp.archetype.value
+            serializable_loops.append(ld)
+        with open(cache_file, "w", encoding="utf-8") as fh:
+            json.dump(
+                {
+                    "cache_version": 2,
+                    "fcd_id": fcd_id,
+                    "filename": base,
+                    "total_pages": total_pages,
+                    "diagram_pages": diag_pages,
+                    "loops": serializable_loops,
+                },
+                fh,
+                ensure_ascii=False,
+            )
+
+    return {
+        "fcd_id": fcd_id,
+        "filename": base,
+        "total_pages": total_pages,
+        "diagram_pages": diag_pages,
+        "loops": loops,
+    }
+
+
+def ingest_all_fcds(
+    logic_dir: str,
+    config: ProjectConfig,
+    only_fcd: Optional[str] = None,
+    cache_dir: Optional[str] = None,
+    max_workers: Optional[int] = None,
+) -> Dict[str, dict]:
     if not logic_dir or not os.path.exists(logic_dir):
         return {}
     pattern = os.path.join(logic_dir, config.tag_patterns.fcd_file_glob)
-    files = sorted(glob.glob(pattern))
+    files = [
+        fpath
+        for fpath in sorted(glob.glob(pattern))
+        if "Function Block Description" not in os.path.basename(fpath)
+        and (not only_fcd or only_fcd in os.path.basename(fpath))
+    ]
+    if not files:
+        return {}
+
+    workers = max_workers if max_workers is not None else min(os.cpu_count() or 4, 8, len(files))
+    tasks = [(fpath, config, cache_dir) for fpath in files]
+
     results: Dict[str, dict] = {}
-    for fpath in files:
-        base = os.path.basename(fpath)
-        if "Function Block Description" in base:
-            continue
-        if only_fcd and only_fcd not in base:
-            continue
-        fcd_id, total_pages, diag_pages, loops = ingest_single_fcd(fpath, config)
-        if diag_pages == 0 and not loops:
-            continue
-        results[fcd_id] = {
-            "fcd_id": fcd_id,
-            "filename": base,
-            "total_pages": total_pages,
-            "diagram_pages": diag_pages,
-            "loops": loops,
-        }
-    return results
+    if workers > 1 and len(tasks) > 1:
+        with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as ex:
+            for item in ex.map(_ingest_fcd_worker, tasks):
+                if item is not None:
+                    results[item["fcd_id"]] = item
+    else:
+        for t in tasks:
+            item = _ingest_fcd_worker(t)
+            if item is not None:
+                results[item["fcd_id"]] = item
+
+    return dict(sorted(results.items()))

@@ -19,9 +19,10 @@ Using a project-specific `project_config.yaml`, the generator outputs **company-
 
 Every generated FDS `.docx` document follows this standardized hierarchy:
 
-### 2.1 Page Layout, Typography & Header/Footer
-- **Fonts**: `Calibri` (`10 pt` body text, `9 pt` table text, `Heading 1`–`Heading 3` for native Word TOC generation).
-- **Header**: `<Company Name> – <Site Name> | <Plant Area>` (configured dynamically from `project_config.yaml`).
+### 2.1 Page Layout, Typography, Logo & Document Guidelines
+- **Company Guidelines (`branding.reference_docx`)**: When a corporate `.docx` template/guideline file is specified, the renderer inherits its page geometry, margins, and base styles, stripping any placeholder body content before populating the FDS. Otherwise, it applies a clean, modern A4/Letter engineering layout (`Segoe UI` typography, deep navy `#0F2C59` headings, `#F4F7FA` label/zebra tint, `#D6DEE6` hairline gridlines, `cantSplit` rows, and `tblHeader` repeating headers).
+- **Company Logo (`branding.logo_path`)**: When a PNG/JPG logo is supplied, it is embedded on the Cover Page and scaled into the left side of the running Header.
+- **Header**: Optional Company Logo (left) + `<Company Name> – <Site Name> | <Plant Area>` (right).
 - **Footer**: `Page <PAGE> of <NUMPAGES>` | `<Company Name> <Site Name> <Area Label> FDS Rev <Revision>`.
 
 ### 2.2 Front Matter & Main Sections

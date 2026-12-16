@@ -261,14 +261,19 @@ def cross_reference_and_enrich(
 
         for lp in fdata["loops"]:
             cand_tags = [lp.unit_tag] + [t for sh in lp.raw_sheets for t in sh.all_tags]
+            # Add 1-hop linked rail tags so CLC/BMS loops inherit physical P&IDs of connected devices
+            for sh in lp.raw_sheets:
+                for sig in sh.inputs + sh.outputs:
+                    if sig.ref_tag and sig.ref_tag not in cand_tags:
+                        cand_tags.append(sig.ref_tag)
             pid_doc_set = []
             seen_pids = set()
-            for tg in cand_tags[:10]:
+            for tg in cand_tags:
                 for psh in pid_tag_index.get(tg, []):
                     if psh.doc_no not in legend_set and psh.doc_no not in seen_pids:
                         seen_pids.add(psh.doc_no)
                         pid_doc_set.append(psh.doc_no)
-            lp.pid_refs = sorted(pid_doc_set)[:6]
+            lp.pid_refs = sorted(pid_doc_set)[:8]
 
             manual_txt = manual_data.control_loop_narratives.get(lp.unit_tag, "")
             if not manual_txt:
