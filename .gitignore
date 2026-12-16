@@ -1,0 +1,28 @@
+# Confidentiality & Client Engineering Documents (NEVER COMMIT)
+*.pdf
+*.docx
+*.doc
+*.xlsx
+*.xls
+*.csv
+*.dwg
+*.dxf
+
+# Generated Outputs, Inputs & Caches
+Output_FDS/
+output/
+inputs/
+projects/
+cache/
+*.log
+
+# Python / Environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.env
+.DS_Store
+Thumbs.db

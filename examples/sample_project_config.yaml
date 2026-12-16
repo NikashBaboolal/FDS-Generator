@@ -1,0 +1,63 @@
+# Sample Project Configuration (Synthetic Example)
+company_name: "Acme Process Industries"
+site_name: "North Plant"
+plant_area: "Unit 100 – Steam Generation & Utilities"
+area_short_label: "Unit 100"
+project_no: "PRJ-100-001"
+revision: "0"
+author: "Control Systems Engineering"
+document_standard: "ISA-5.1 / DIN 19227 / IEC 61131-3 FUP"
+function_block_ref_doc: "Standard Control Function Block Specification"
+
+inputs:
+  pid_pdf: "inputs/PIDs.pdf"
+  manual_pdf: "inputs/OEM_Manual.pdf"
+  logic_dir: "inputs/Logic_Diagrams"
+  output_dir: "Output_FDS"
+
+tag_patterns:
+  instrument_regex: "\\b100-[A-Z]{1,6}\\d?-\\d{3,5}[A-Z0-9]*\\b"
+  equipment_regex: "\\b100-\\d{3,4}[A-Z]?\\b"
+  pid_doc_no_regex: "\\b(100-01-\\d{4})\\b"
+  fcd_file_glob: "*.pdf"
+  fcd_id_regex: "^(FCD-\\d{3})"
+  legend_doc_nos: ["100-01-0099"]
+
+srs_fcd_ids: ["FCD-010"]
+
+manual_config:
+  doc_no: "OEM-100-MAN-001"
+  title: "Unit 100 Operation & Maintenance Manual"
+  revision: "Rev 0"
+  date: "2026-01-15"
+  general_overview_intro: >
+    Acme Process Industries – North Plant Unit 100 comprises a 120 t/h industrial steam
+    generator, feedwater deaerator and pumping system, combustion air fans, and emissions
+    monitoring controlled via a DCS BPCS and an independent Safety Related System (SIS).
+  design_basis:
+    - ["Plant / Unit", "Unit 100 – Steam Generation"]
+    - ["Rated Steam Flow", "120 t/h"]
+    - ["Steam Pressure / Temp", "65 bar(g) / 460 °C"]
+    - ["Control Architecture", "DCS (BPCS) + Independent SIS / BMS"]
+
+subsystems:
+  FCD-001:
+    title: "Water and Steam System"
+    slug: "Water_and_Steam"
+    manual_chapters: [4, 5]
+  FCD-002:
+    title: "Combustion Air System"
+    slug: "Combustion_Air"
+    manual_chapters: [6]
+  FCD-010:
+    title: "Safety Instrumented System (SIS)"
+    slug: "Safety_System"
+    manual_chapters: [10]
+
+draw_no_to_fcd:
+  "3001": "FCD-001"
+  "3002": "FCD-002"
+  "3010": "FCD-010"
+
+extra_abbreviations:
+  MCR: "Maximum Continuous Rating"
